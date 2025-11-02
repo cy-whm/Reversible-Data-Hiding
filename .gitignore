@@ -1,0 +1,47 @@
+# Visual Studio workspace / per-user settings
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# IntelliSense / browse db / precompiled headers / caches
+*.VC.db
+*.VC.VC.opendb
+ipch/
+*.ipch
+*.pch
+
+# Build output / intermediates
+[Bb]in/
+[Oo]bj/
+Debug/
+DebugPublic/
+Release/
+RelWithDebInfo/
+x64/
+x86/
+out/
+build/
+*.obj
+*.pdb
+*.dll
+*.exe
+*.lib
+*.exp
+*.ilk
+*.idb
+*.iobj
+*.ipdb
+*.tlog
+*.log
+
+# other local temp/junk
+*.cache
+*.tmp
+*.opendb
+*.db
+*.sqlite
+*.lastbuildstate
+*.ncb
+*.dmp
