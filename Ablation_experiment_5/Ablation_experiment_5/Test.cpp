@@ -5,7 +5,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\Thesis_picture\\barbara_cropped.png";
+    std::string img_path = "D:\\Thesis_picture\\Airplane_color.tiff";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -110,14 +110,14 @@ int main()
 
                 // 逐阈值嵌入
                 bool brightness_flag = false;
-                for (int i = 0; i < static_cast<int>(intervals.size()); ++i) {
+                for (int i = 4; i < static_cast<int>(intervals.size()); ++i) {
                     if (!brightness_flag) {
                         // 回滚时重构安全图像
                         loc_map = scheme.location_map_all_function(ch, layer);
                     }
 
-                    // 阈值图
-                    std::vector<uint8_t> threshold_brigntness_sequence = scheme.derive_threshold_of_brightness_sequence(ch, layer, intervals[i], b_opt);
+                    // 标签序列
+                    std::vector<uint8_t> threshold_brigntness_sequence = scheme.derive_threshold_of_brightness_sequence(ch, layer, intervals[i], b_opt, i);
 
                     // 辅助信息长度（与位宽一致）
                     const std::size_t c = scheme.get_bin_frequency(a_opt) + scheme.get_bin_frequency(b_opt);

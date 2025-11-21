@@ -682,26 +682,26 @@ int RDH_wang::calculate_prediction_error(int ch, int row, int col)
     CV_Assert(SAFE_COL <= col && col < _img.cols - SAFE_COL);
 
     const int cur = _img.at<cv::Vec3b>(row, col)[ch];
-    //std::array<double, 5> coes;
-    //coes[0] = 0.05;
-    //coes[1] = 0.05;
-    //coes[2] = 0.2;
-    //coes[3] = 0.2;
-    //coes[4] = 0.5;
+    std::array<double, 5> coes;
+    coes[0] = 0.05;
+    coes[1] = 0.05;
+    coes[2] = 0.2;
+    coes[3] = 0.2;
+    coes[4] = 0.5;
 
-    //std::array<double, 5> prediction_value;
-    //prediction_value[0] = prediction_value_MED(ch, row, col);
-    //prediction_value[1] = prediction_value_GAP(ch, row, col);
-    //prediction_value[2] = prediction_value_RP(ch, row, col);
-    //prediction_value[3] = prediction_value_LMV(ch, row, col);
-    //prediction_value[4] = prediction_value_LMMSE(ch, row, col);
+    std::array<double, 5> prediction_value;
+    prediction_value[0] = prediction_value_MED(ch, row, col);
+    prediction_value[1] = prediction_value_GAP(ch, row, col);
+    prediction_value[2] = prediction_value_RP(ch, row, col);
+    prediction_value[3] = prediction_value_LMV(ch, row, col);
+    prediction_value[4] = prediction_value_LMMSE(ch, row, col);
 
-    //double pre = 0;  // 留点余量，以后想多加几个预测器也安全
-    //for (int i = 0; i < prediction_value.size(); ++i) {
-    //    pre += coes[i] * static_cast<double>(prediction_value[i]);
-    //}
+    double pre = 0;  // 留点余量，以后想多加几个预测器也安全
+    for (int i = 0; i < prediction_value.size(); ++i) {
+        pre += coes[i] * static_cast<double>(prediction_value[i]);
+    }
 
-    double pre = prediction_value_LMMSE(ch, row, col);
+    //double pre = prediction_value_LMMSE(ch, row, col);
 
     int pred = static_cast<int>(std::lround(pre));
 
@@ -858,7 +858,7 @@ void RDH_wang::substitute_LSB(int ch, const std::vector<cv::Point>& locs) {
 
 // -------------------- 阈值图与简化冲突估计 --------------------
 
-std::vector<uint8_t> RDH_wang::derive_threshold_of_brightness_sequence(int ch, int layer, int brightness_t, int b_opt) {
+std::vector<uint8_t> RDH_wang::derive_threshold_of_brightness_sequence(int ch, int layer, int brightness_t, int b_opt, int i) {
     CV_Assert(_img.type() == CV_8UC3);
     CV_Assert(0 <= ch && ch < _img.channels());
     CV_Assert(layer == 0 || layer == 1);
@@ -868,6 +868,8 @@ std::vector<uint8_t> RDH_wang::derive_threshold_of_brightness_sequence(int ch, i
 
     std::vector<uint8_t> map_bits;
     if (real_row < 7 || real_col < 7) return map_bits;
+
+    if (i == 4) return map_bits;
 
     const uchar beta = static_cast<uchar>(brightness_t);
 

@@ -13,6 +13,9 @@
 //#define LMV 0
 #define LMV_weighted 1
 
+//#define RANDOM 0
+#define RANDOM_FIXED 1
+
 // 按 LSB-first 把字节流拆成逐位 0/1；只取 valid_bits 个有效位
 static std::vector<unsigned char>
 unpackBitsLSB(const std::vector<unsigned char>& bytes, size_t valid_bits) {
@@ -34,6 +37,7 @@ unpackBitsLSB(const std::vector<unsigned char>& bytes, size_t valid_bits) {
 
 // -------------------- 载荷与位置图 --------------------
 
+#ifdef RANDOM
 void RDH_wang::generate_random_bits() {
     std::mt19937 gen{ std::random_device{}() };
     std::bernoulli_distribution dist(0.5);
@@ -46,6 +50,27 @@ void RDH_wang::generate_random_bits() {
     }
     reset_bits();
 }
+#endif
+
+#ifdef RANDOM_FIXED
+void RDH_wang::generate_random_bits() {
+    // 固定随机种子，与图1保持一致
+    uint32_t seed = 123;
+    std::mt19937 gen(seed);
+    std::uniform_int_distribution<int> dist(0, 1);
+
+    // 清空原有队列
+    std::queue<int> empty;
+    std::swap(_bits_master, empty);
+
+    // 生成固定序列的随机 bit
+    for (int i = 0; i < _payload; ++i) {
+        _bits_master.push(dist(gen));  // 0 或 1
+    }
+
+    reset_bits();
+}
+#endif
 
 void RDH_wang::allocate_payload(const std::array<double, 3>& p) {
     CV_Assert(!_bits.empty());

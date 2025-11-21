@@ -120,7 +120,7 @@ public:
 
     std::size_t estimate_the_conflict(int ch, int layer, int b, const std::vector<int>& intervals);
     std::size_t derive_inoperable_pixels(int ch, int layer, int b, const std::vector<int>& intervals);
-    std::vector<uint8_t> derive_threshold_of_brightness_sequence(int ch, int layer, int brightness_t, int b_opt);
+    std::vector<uint8_t> derive_threshold_of_brightness_sequence(int ch, int layer, int brightness_t, int b_opt, int i);
 
 
 private:

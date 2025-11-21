@@ -203,7 +203,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "Abla_LMV_weight" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string() + "Abla_LMV" + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {
