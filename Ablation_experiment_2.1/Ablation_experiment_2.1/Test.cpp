@@ -1,0 +1,221 @@
+#include "Ablation_experiment_2.1.h"
+
+int main()
+{
+    std::string img_path = "D:\\Thesis_picture\\barbara_cropped.png";
+    cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
+    if (original_img.empty()) {
+        std::cerr << "Error! Unable to read the image!\n";
+        return EXIT_FAILURE;
+    }
+
+    std::vector<cv::Point2d> ec_psnr;
+    ec_psnr.reserve(40);
+
+    for (int payload = 10000; payload <= 50000; payload += 1000) {
+        int safe_row = 2;
+        int safe_col = 2;
+
+        RDH_wang scheme(original_img, payload);
+        scheme.generate_random_bits();
+
+        double max_psnr = 0.0;
+
+        bool capacity_unable_flag = false;
+
+        std::array<double, 3> p = { 0.635, 0.123, 0.242 }; // B,G,R
+        scheme.allocate_payload(p);
+
+        bool committed = false;
+        for (int ch = 0; ch < original_img.channels(); ++ch) {
+            committed - false;
+            for (int layer = 0; layer < 2; ++layer) {
+                committed = false;
+                // 位置图 → 压缩
+                std::vector<int> loc_map = scheme.location_map_LMV(ch, layer);
+                std::vector<unsigned char> seq = scheme.PACK_BIT(loc_map, 1);
+                std::vector<unsigned char> seq_zip = scheme.compression(seq, loc_map.size());
+
+                // 直方图
+                scheme.hist_LMV(ch, layer);
+
+                int a_opt = -1, b_opt = 0;
+
+                std::queue<int> embed_capacity;
+                scheme.extract_half_capacity(embed_capacity, ch, layer);
+
+                // 辅助信息长度（与你的位宽一致）
+                const std::size_t c = scheme.get_bin_frequency(a_opt) + scheme.get_bin_frequency(b_opt);
+                const std::size_t aux_bits =
+                    static_cast<std::size_t>(
+                        18 + 18 + 2 * 4 + 20 + 14
+                        + seq_zip.size() * 8
+                        );
+
+                if (c < (embed_capacity.size() + aux_bits)) {
+                    capacity_unable_flag = true;
+                    break;
+                }
+
+                const int real_row = original_img.rows - safe_row;
+                const int real_col = original_img.cols - safe_col;
+
+                int N_end = 0;
+                bool embed_complete = false;
+                int y_cur = safe_row, x_cur = safe_col;
+
+                // 第一次嵌入：有效载荷
+                for (int y = safe_row; y < real_row; ++y) {
+                    for (int x = safe_col; x < real_col; ++x) {
+                        if (embed_capacity.empty()) { embed_complete = true; break; }
+                        if (((y + x) & 1) != layer) continue;
+
+                        const int bit = embed_capacity.front();
+                        const int flag = scheme.embed_data_Abla_LMV(ch, layer, y, x, a_opt, b_opt, bit);
+                        if (flag == -1) { std::cerr << "embed failed at (" << y << "," << x << ")\n"; return EXIT_FAILURE; }
+                        if (flag == 1) { ++N_end; continue; }
+
+                        embed_capacity.pop();
+                        ++N_end;
+                        x_cur = x;
+                    }
+                    if (embed_complete) { y_cur = y; break; }
+                }
+                if (!embed_capacity.empty()) { capacity_unable_flag = true; break; }
+
+                // 取前 S_aux 个像素 LSB，入队并二次嵌入
+                std::vector<int> LSB_of_pixels;  LSB_of_pixels.reserve(aux_bits);
+                std::vector<cv::Point> locs;     locs.reserve(aux_bits);
+
+                int cnt = 1;
+                for (int y = 0; y < original_img.rows && cnt <= static_cast<int>(aux_bits); ++y) {
+                    for (int x = 0; x < original_img.cols && cnt <= static_cast<int>(aux_bits); ++x) {
+                        LSB_of_pixels.push_back(scheme.get_LSB(ch, y, x));
+                        locs.emplace_back(x, y);
+                        ++cnt;
+                    }
+                }
+                for (const int v : LSB_of_pixels) embed_capacity.push(v);
+
+                // 从上一位置往后继续
+                if (++x_cur >= real_col) {
+                    x_cur = safe_col;
+                    if (++y_cur >= real_row) {
+                        capacity_unable_flag = true;
+                        break;
+                    }
+                }
+
+                embed_complete = false;
+                for (int y = y_cur; y < real_row; ++y) {
+                    const int x0 = (y == y_cur ? x_cur : safe_col);
+                    for (int x = x0; x < real_col; ++x) {
+                        if (embed_capacity.empty()) { embed_complete = true; break; }
+                        if (((y + x) & 1) != layer) continue;
+
+                        const int bit = embed_capacity.front();
+                        const int flag = scheme.embed_data_Abla_LMV(ch, layer, y, x, a_opt, b_opt, bit);
+                        if (flag == -1) { std::cerr << "embed failed at (" << y << "," << x << ")\n"; return EXIT_FAILURE; }
+                        if (flag == 1) { ++N_end; continue; }
+
+                        embed_capacity.pop();
+                        ++N_end;
+                    }
+                    if (embed_complete) break;
+                }
+                if (!embed_capacity.empty()) { capacity_unable_flag = true; break; }
+
+                // ---- 辅助信息打包并写回 LSB ----
+                scheme.EXTRACT_BIT(aux_bits, 18);
+                scheme.EXTRACT_BIT(N_end, 18);
+                scheme.EXTRACT_BIT(a_opt, 4);
+                scheme.EXTRACT_BIT(b_opt, 4);
+
+                // 预测器编码（与你原样占位一致）
+                scheme.EXTRACT_BIT(0, 1);
+                scheme.EXTRACT_BIT(01, 2);
+                scheme.EXTRACT_BIT(011, 3);
+                scheme.EXTRACT_BIT(0111, 4);
+                scheme.EXTRACT_BIT(01111, 5);
+                scheme.EXTRACT_BIT(11111, 5);
+
+
+                const std::size_t S_CLM = seq_zip.size() * 8;
+                scheme.EXTRACT_BIT(S_CLM, 14);
+
+                for (const auto& x : seq_zip) scheme.EXTRACT_BIT(x, 8);
+
+                scheme.substitute_LSB(ch, locs);
+
+                committed = true;
+
+                // 当前层完成
+                scheme.reset_histogram();
+                scheme.reset_aux();
+            }
+            scheme.reset_histogram();
+            scheme.reset_aux();
+            if (capacity_unable_flag) break;
+        }
+        if (!committed) {
+            std::cout << "max_psnr = " << max_psnr << "\n";
+            ec_psnr.emplace_back(payload, max_psnr);
+
+            scheme.reset_work();
+            scheme.reset_bits();
+            continue;
+        }
+
+        cv::Mat diff;
+        cv::absdiff(original_img, scheme.get_img(), diff);
+        std::vector<cv::Mat> chs;
+        cv::split(diff, chs);
+        cv::Mat any = (chs[0] | chs[1] | chs[2]);
+        if (cv::countNonZero(any) == 0) {
+            // 没有发生任何改动
+            std::cout << "max_psnr = " << max_psnr << "\n";
+            ec_psnr.emplace_back(payload, max_psnr);
+
+            scheme.reset_work();
+            scheme.reset_bits();
+            continue;
+        }
+
+        const double psnr = cv::PSNR(original_img, scheme.get_img());
+        if (!std::isfinite(psnr) || psnr > 100.0) {
+            std::cout << "max_psnr = " << max_psnr << "\n";
+            ec_psnr.emplace_back(payload, max_psnr);
+
+            scheme.reset_work();
+            scheme.reset_bits();
+            /* 跳过异常值 */ continue;
+        }
+
+        if (psnr > max_psnr) max_psnr = psnr;
+        std::cout << "max_psnr = " << max_psnr << "\n";
+        ec_psnr.emplace_back(payload, max_psnr);
+    }
+    // 写 CSV
+    fs::path in_path(img_path);
+    if (!in_path.has_stem()) {
+        std::cerr << "无法解析文件名（无扩展）。\n";
+        return EXIT_FAILURE;
+    }
+
+    fs::path out_dir = fs::current_path();
+    fs::path out_path = out_dir / (in_path.stem().string() + "Abla_LMV_weight" + ".csv");
+
+    std::ofstream outFile(out_path.string());
+    if (!outFile.is_open()) {
+        std::cerr << "文件打开失败: " << out_path << "\n";
+        return EXIT_FAILURE;
+    }
+    outFile << std::fixed << std::setprecision(4);
+    outFile << "Embedded bitsm,PSNR\n";
+    for (const auto& pt : ec_psnr) outFile << pt.x << "," << pt.y << "\n";
+    outFile.close();
+
+    std::cout << "CSV 已保存至: " << out_path << "\n";
+
+    return 0;
+}

@@ -42,8 +42,10 @@ int main() {
 
                 bool committed = false;
                 for (int ch = 0; ch < original_img.channels(); ++ch) {
+                    committed = false;
                     // std::cout << "ch=" << ch << "\n";
                     for (int layer = 0; layer < 2; ++layer) {
+                        committed = false;
                         // std::cout << "layer=" << layer << "\n";
 
                         // 位置图 → 压缩
@@ -295,13 +297,14 @@ int main() {
 
                             brightness_flag = true;
                             committed = true;
-                            break; // 当前层完成
+
+                            // 当前层完成
+                            scheme.reset_histogram();
+                            scheme.reset_aux();
                         } // end for intervals
                         scheme.reset_histogram();
-
-                        if (capacity_unable_flag) break;
-
                         scheme.reset_aux();
+                        if (capacity_unable_flag) break;
                     } // layer
                     if (capacity_unable_flag) break;
                 } // ch

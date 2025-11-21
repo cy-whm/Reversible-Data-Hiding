@@ -2,20 +2,30 @@
 
 int main()
 {
-	std::string img_path = "D:\\Thesis_picture\\coast_cropped.png";
-	cv::Mat original_img = cv::imread(img_path, cv::IMREAD_GRAYSCALE);
-	if (original_img.empty())
+	std::string img_path = "D:\\Thesis_picture\\lena_color_512.tif";
+	cv::Mat original_BGRimg = cv::imread(img_path, cv::IMREAD_COLOR);
+	if (original_BGRimg.empty())
 	{
 		std::cout << "无法打开图像文件！" << std::endl;
 		return EXIT_FAILURE;
 	}
+
+	// 2) BGR -> YCrCb，并拆分通道（OpenCV 顺序是 [Y, Cr, Cb]）
+	cv::Mat ycrcb;
+	cv::cvtColor(original_BGRimg, ycrcb, cv::COLOR_BGR2YCrCb);
+
+	std::vector<cv::Mat> ch(3);
+	cv::split(ycrcb, ch);
+	cv::Mat Y = ch[0].clone(); // 单通道 CV_8UC1
+	cv::Mat Cr = ch[1];         // 原样保留
+	cv::Mat Cb = ch[2];
 
 	int histograms = 16;  // 生成直方图的个数
 
 	std::vector<cv::Point2d> ec_psnr;
 	for (int payload = 10000; payload <= 50000; payload += 1000)
 	{
-		RDH_ou scheme(original_img, payload, histograms);
+		RDH_ou scheme(Y, payload, histograms);
 		scheme.generate_random_bits();
 
 		bool flag = false;
@@ -208,8 +218,8 @@ int main()
 			}
 
 
-			int row = original_img.rows;
-			int col = original_img.cols;
+			int row = Y.rows;
+			int col = Y.cols;
 			int real_row = row - 2;
 			int real_col = col - 2;
 
@@ -338,8 +348,24 @@ int main()
 		}
 		if (flag) break;
 
-		double psnr = cv::PSNR(original_img, scheme.get_img());
-		std::cout << "psnr = " << psnr << std::endl;
+		// 1) 取出嵌入后的 Y（确保是 CV_8UC1）
+		cv::Mat Y_stego = scheme.get_img();
+		CV_Assert(Y_stego.type() == CV_8UC1);
+		CV_Assert(Y_stego.size() == ch[0].size());
+
+		// 2) 回写到 YCrCb 的 Y 通道
+		std::vector<cv::Mat> ch_merge = { Y_stego, ch[1], ch[2] };  // [Y, Cr, Cb]
+		cv::Mat ycrcb_stego;
+		cv::merge(ch_merge, ycrcb_stego);
+
+		// 3) YCrCb -> BGR，得到彩色嵌入图
+		cv::Mat stego_BGRimg;
+		cv::cvtColor(ycrcb_stego, stego_BGRimg, cv::COLOR_YCrCb2BGR);
+
+		// 4) 在 BGR 空间计算 PSNR（与原始彩色图比较）
+		double psnr = cv::PSNR(original_BGRimg, stego_BGRimg);
+
+		std::cout << "PSNR = " << psnr << " dB\n";
 		ec_psnr.push_back(cv::Point2d(payload, psnr));
 	}
 
