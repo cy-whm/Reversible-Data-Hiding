@@ -5,7 +5,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\RDH_clean_repo\\Standard\\Baboon_color.tiff";
+    std::string img_path = "D:\\RDH_clean_repo\\Standard\\Airplane_color.tiff";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
