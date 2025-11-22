@@ -5,7 +5,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\Thesis_picture\\Baboon_color.tiff";
+    std::string img_path = "D:\\RDH_clean_repo\\Standard\\Baboon_color.tiff";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -24,7 +24,7 @@ int main()
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
 
-    for (int payload = 10000; payload <= 50000; payload += 1000) {
+    for (int payload = 10000; payload <= 30000; payload += 1000) {
         RDH_wang scheme(original_img, payload);
         scheme.generate_random_bits();
 
@@ -110,7 +110,8 @@ int main()
 
                 // 逐阈值嵌入
                 bool brightness_flag = false;
-                for (int i = 0; i < static_cast<int>(intervals.size()); ++i) {
+                for (int i = 4; i < static_cast<int>(intervals.size()); ++i) {
+                    committed = false;
                     if (!brightness_flag) {
                         // 回滚时重构安全图像
                         loc_map = scheme.location_map_all_function(ch, layer);
@@ -126,9 +127,9 @@ int main()
                             18 + 18 + 2 * 4 + 20 + 14 + 14
                             + seq_zip.size() * 8 + threshold_brigntness_sequence.size()
                             );
-                    std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
-                    std::cout << "扩展仓a：" << a_opt << " " << "扩展仓b：" << b_opt << std::endl;
-                    std::cout << "有效容量为：" << c << " " <<"载荷："<<payload<<" " << "embed_capacity.size()：" << embed_capacity.size() << " " <<"冲突个数为："<< conflict_by_b[b_opt]<<" "<<"跳过个数为："<<" "<< skip_by_b[b_opt] << "辅助信息大小：" << aux_bits << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
+                    //std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
+                    //std::cout << "扩展仓a：" << a_opt << " " << "扩展仓b：" << b_opt << std::endl;
+                    //std::cout << "有效容量为：" << c << " " <<"载荷："<<payload<<" " << "embed_capacity.size()：" << embed_capacity.size() << " " <<"冲突个数为："<< conflict_by_b[b_opt]<<" "<<"跳过个数为："<<" "<< skip_by_b[b_opt] << "辅助信息大小：" << aux_bits << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
                     if (c < (embed_capacity.size() + aux_bits)) {
                         std::cout << "容量不够0：" << std::endl;
                         capacity_unable_flag = true;
@@ -165,7 +166,7 @@ int main()
                     if (!embed_capacity.empty()) {
                         scheme.reset_progress();
                         scheme.reset_load_of_layer(embed_capacity);
-                        std::cout << "增大阈值1" << std::endl;
+                        //std::cout << "增大阈值1" << std::endl;
                         continue; // 提升阈值继续 
                     }
 
@@ -213,10 +214,10 @@ int main()
                         scheme.reset_aux();
                         scheme.reset_progress();
                         scheme.reset_load_of_layer(embed_capacity);
-                        std::cout << "增大阈值2" << std::endl;
+                        //std::cout << "增大阈值2" << std::endl;
                         continue; // 提升阈值继续
                     }
-                    std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << std::endl;
+                    //std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << std::endl;
 
                     // ---- 辅助信息打包并写回 LSB ----
                     scheme.EXTRACT_BIT(aux_bits, 18);
@@ -248,13 +249,20 @@ int main()
                     scheme.save_progress();
 
                     // 阈值内完成
+                    committed = true;
                     break;
                 }
-                committed = true;
                 // 当前层完成
                 scheme.reset_histogram();
                 scheme.reset_aux();
+                // 出亮度阈值循环需要检查是否完成嵌入工作
+                if (!embed_capacity.empty())
+                {
+                    capacity_unable_flag = true;
+                    break;
+                }
             }
+            if (capacity_unable_flag) break;
         }
         if (!committed) {
             std::cout << "max_psnr = " << max_psnr << "\n";
@@ -302,7 +310,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "Abla_multi_predictor_CDM" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string() + "all_functions" + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {
