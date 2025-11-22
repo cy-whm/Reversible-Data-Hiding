@@ -5,7 +5,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\RDH_clean_repo\\Standard\\Baboon_color.tiff";
+    std::string img_path = "D:\\RDH_clean_repo\\Standard\\Airplane_color.tiff";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -24,7 +24,7 @@ int main()
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
 
-    for (int payload = 10000; payload <= 30000; payload += 1000) {
+    for (int payload = 51000; payload <= 100000; payload += 1000) {
         RDH_wang scheme(original_img, payload);
         scheme.generate_random_bits();
 
@@ -310,7 +310,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "all_functions" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string() + "all_functions_muti_add" + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {

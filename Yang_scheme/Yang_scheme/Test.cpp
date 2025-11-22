@@ -76,6 +76,7 @@ static double deg_atan2(double y, double x) {
 }
 
 //--------------------- BitStream ---------------------
+// 我们把待嵌payload当成一串bit来消费(get_bit)
 struct BitStream {
     std::vector<uint8_t> bits; // 0/1 序列
     size_t rd = 0;             // 读指针
@@ -83,6 +84,7 @@ struct BitStream {
     void push_bit(uint8_t b) { bits.push_back(b ? 1u : 0u); }
     void push_bits(const std::vector<uint8_t>& v) { bits.insert(bits.end(), v.begin(), v.end()); }
 
+    // 把一串字节按高位在前拆成bit后追加 (比如用来把别的辅助信息塞进来)
     void push_bytes(const std::vector<uint8_t>& bytes) {
         for (uint8_t by : bytes) {
             for (int k = 7; k >= 0; --k)
@@ -90,16 +92,25 @@ struct BitStream {
         }
     }
 
-    bool has(size_t n) const { return (bits.size() - rd) >= n; }
+    // 还剩多少位可用
+    bool has(size_t n) const {
+        return rd + n <= bits.size();
+    }
 
-    uint8_t get_bit() { return rd < bits.size() ? bits[rd++] : 0; }
+    // 取一个bit（debug下越界会直接抛异常，方便发现逻辑错误）
+    uint8_t get_bit() {
+        DBG_ASSERT(rd < bits.size(), "BitStream::get_bit() out of range");
+        return bits[rd++];
+    }
 
+    // 把剩余未读位全拿走 (主要是debug用)
     std::vector<uint8_t> drain_all() {
         std::vector<uint8_t> out(bits.begin() + rd, bits.end());
         rd = bits.size();
         return out;
     }
 
+    // 把bit打包成字节 (高位在前)，方便后续压缩器(比如zlib)
     static std::vector<uint8_t> pack_to_bytes(const std::vector<uint8_t>& inbits) {
         std::vector<uint8_t> out((inbits.size() + 7) / 8, 0);
         for (size_t i = 0; i < inbits.size(); ++i) {
@@ -108,6 +119,7 @@ struct BitStream {
         return out;
     }
 
+    // 从字节解出bits，bits_count指明要还原多少位
     static std::vector<uint8_t> unpack_bits(const std::vector<uint8_t>& bytes, size_t bits_count) {
         std::vector<uint8_t> out;
         out.reserve(bits_count);
@@ -515,7 +527,11 @@ static void build_complexity_order(PredErr& cur, const PredErr& ref1, const Pred
     for (int i = 0; i < (int)arr.size(); ++i) cur.order[i] = arr[i].idx;
 }
 
-//--------------------- DT能量筛选 ---------------------
+//--------------------- DT能量筛选 (Eq.(9)) ---------------------
+// 目标：挑出“低能量”的像素索引 (能量 = 其它两个通道误差平方和)
+// 注意：
+//   1) 不再产生重复索引；
+//   2) 至多选 need 个索引，避免“同一批像素被反复修改”导致台阶状 PSNR。
 static std::vector<int> select_indices_by_energy_DT(
     const PredErr& cur,
     const PredErr& ref1,
@@ -524,7 +540,16 @@ static std::vector<int> select_indices_by_energy_DT(
     size_t need,
     double stepDT = 0.5
 ) {
-    auto key = [](int x, int y) { return (uint64_t(uint32_t(y)) << 32) | uint32_t(x); };
+    // 容错：不需要或没有候选就直接返回空
+    std::vector<int> chosen;
+    DT_out = 0.0;
+    if (need == 0 || cur.e.empty())
+        return chosen;
+
+    // 构建 (x,y)->index 的查表，用来对齐 ref1/ref2
+    auto key = [](int x, int y) {
+        return (uint64_t(uint32_t(y)) << 32) | uint32_t(x);
+        };
 
     std::unordered_map<uint64_t, int> map1, map2;
     map1.reserve(ref1.xs.size() * 2);
@@ -534,27 +559,49 @@ static std::vector<int> select_indices_by_energy_DT(
     for (int i = 0; i < (int)ref2.xs.size(); ++i)
         map2[key(ref2.xs[i], ref2.ys[i])] = i;
 
-    std::vector<int> chosen; chosen.reserve(need);
+    chosen.reserve(need);
+    std::vector<uint8_t> used(cur.e.size(), 0); // 防止重复选同一个 idx
 
     double DT = 0.0;
     while (chosen.size() < need) {
+        bool added_this_round = false;
+
+        // 按 |e| 升序的 cur.order 顺序扫描，满足 Di <= DT 的就选
         for (int idx : cur.order) {
+            if (chosen.size() >= need)
+                break;
+            if (idx < 0 || idx >= (int)cur.xs.size())
+                continue;
+            if (used[idx])
+                continue;  // 已经选过
+
             uint64_t k = key(cur.xs[idx], cur.ys[idx]);
             auto it1 = map1.find(k);
             auto it2 = map2.find(k);
-            if (it1 == map1.end() || it2 == map2.end()) continue;
+            if (it1 == map1.end() || it2 == map2.end())
+                continue;
 
             double er1 = ref1.e[it1->second];
             double er2 = ref2.e[it2->second];
-            double Di = er1 * er1 + er2 * er2;
+            double Di = er1 * er1 + er2 * er2; // Eq.(9)
 
-            if (Di <= DT) chosen.push_back(idx);
-            if (chosen.size() >= need) break;
+            if (Di <= DT) {
+                chosen.push_back(idx);
+                used[idx] = 1;
+                added_this_round = true;
+            }
         }
 
-        if (chosen.size() >= need) break;
-        DT += stepDT;
-        if (DT > 1e6) break;
+        if (chosen.size() >= need)
+            break;
+
+        // 如果这轮一个都没加进来，再怎么增大 DT 也不一定有用（可能 ref 对齐不到），防止死循环
+        if (!added_this_round)
+            break;
+
+        DT += stepDT;  // ΔDT 默认 0.5
+        if (DT > 1e6)
+            break;      // 安全兜底
     }
 
     DT_out = DT;
@@ -577,6 +624,9 @@ static inline bool write_pee_pixel(uint8_t& x, double xhat, double e, uint8_t b)
     return false;
 }
 
+//--------------------- 单通道单层嵌入 ---------------------
+// 规则：x' = x_hat + 2*e + b     (Eq.(12))
+// 如果溢出(超0..255) => 标记到locmap，但回退那一位(不消耗payload)
 static EmbedResult embed_one_channel_layer(
     const cv::Mat& ch_in,
     const PredErr& cur,
@@ -588,34 +638,60 @@ static EmbedResult embed_one_channel_layer(
     EmbedResult er;
     er.ch_marked = ch_in.clone();
 
+    // 当前剩余可用 bit 数
+    size_t bits_left = 0;
+    if (payload_bits.bits.size() > payload_bits.rd)
+        bits_left = payload_bits.bits.size() - payload_bits.rd;
+
+    // 本层最多尝试嵌入的 bit 数（＝像素数上限 ∧ 剩余 bit）
+    size_t need = std::min(max_pixels_for_layer, bits_left);
+
+    // 如果没 bit 了，或者当前层没有可用预测误差，直接返回
+    if (need == 0 || cur.e.empty()) {
+        er.DT_used = 0.0;
+        return er;
+    }
+
     double DT = 0.0;
-    size_t need = std::min(max_pixels_for_layer, payload_bits.bits.size() - payload_bits.rd);
-    auto indices = select_indices_by_energy_DT(cur, r1, r2, DT, need, 0.5);
+    auto indices = select_indices_by_energy_DT(
+        cur, r1, r2,
+        DT, need, 0.5
+    );
     er.DT_used = DT;
     er.locmap_bits.reserve(indices.size());
 
+    size_t used_here = 0;
+
     for (size_t k = 0; k < indices.size(); ++k) {
+        if (used_here >= need)
+            break;
+        if (!payload_bits.has(1))
+            break;   // 没有 bit 了，提前结束
+
         int i = indices[k];
         int x = cur.xs[i];
         int y = cur.ys[i];
         double e = cur.e[i];
+
+        // 原像素=er.ch_marked(y,x)，xhat = x - e
         double xhat = (double)er.ch_marked.at<uint8_t>(y, x) - e;
 
-        uint8_t b = payload_bits.get_bit();
         uint8_t& px = er.ch_marked.at<uint8_t>(y, x);
+        uint8_t b = payload_bits.get_bit();
 
         bool overflow = write_pee_pixel(px, xhat, e, b);
         er.locmap_bits.push_back(overflow ? 1u : 0u);
 
         if (overflow) {
-            payload_bits.rd--; // 回退该位
+            // 回退该位 -> 不计入used_bits，像素也没被修改（write_pee_pixel 溢出时不会写）
+            payload_bits.rd--; // 把读指针往回退1，相当于“没用掉这位”
         }
         else {
             er.used_bits++;
+            used_here++;
         }
-
-        if (payload_bits.rd >= payload_bits.bits.size()) break;
     }
+
     return er;
 }
 
@@ -950,7 +1026,7 @@ static std::vector<uint8_t> random_payload_bits(size_t n, uint32_t seed = 123) {
 //--------------------- main(): sweep 多载荷 ---------------------
 int main() {
     // ====== 配置区 ======
-    std::string inpath = "D:\\Thesis_picture\\Airplane_color.tiff";
+    std::string inpath = "D:\\RDH_clean_repo\\Standard\\house.tiff";
     bool save_marked_image = false;
 
     CompressionMode comp_mode = CompressionMode::ARIC;
