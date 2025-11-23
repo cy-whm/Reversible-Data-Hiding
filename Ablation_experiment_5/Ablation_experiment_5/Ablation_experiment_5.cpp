@@ -682,26 +682,26 @@ int RDH_wang::calculate_prediction_error(int ch, int row, int col)
     CV_Assert(SAFE_COL <= col && col < _img.cols - SAFE_COL);
 
     const int cur = _img.at<cv::Vec3b>(row, col)[ch];
-    std::array<double, 5> coes;
-    coes[0] = 0.05;
-    coes[1] = 0.05;
-    coes[2] = 0.2;
-    coes[3] = 0.2;
-    coes[4] = 0.5;
+    //std::array<double, 5> coes;
+    //coes[0] = 0.05;
+    //coes[1] = 0.05;
+    //coes[2] = 0.2;
+    //coes[3] = 0.2;
+    //coes[4] = 0.5;
 
-    std::array<double, 5> prediction_value;
-    prediction_value[0] = prediction_value_MED(ch, row, col);
-    prediction_value[1] = prediction_value_GAP(ch, row, col);
-    prediction_value[2] = prediction_value_RP(ch, row, col);
-    prediction_value[3] = prediction_value_LMV(ch, row, col);
-    prediction_value[4] = prediction_value_LMMSE(ch, row, col);
+    //std::array<double, 5> prediction_value;
+    //prediction_value[0] = prediction_value_MED(ch, row, col);
+    //prediction_value[1] = prediction_value_GAP(ch, row, col);
+    //prediction_value[2] = prediction_value_RP(ch, row, col);
+    //prediction_value[3] = prediction_value_LMV(ch, row, col);
+    //prediction_value[4] = prediction_value_LMMSE(ch, row, col);
 
-    double pre = 0;  // 留点余量，以后想多加几个预测器也安全
-    for (int i = 0; i < prediction_value.size(); ++i) {
-        pre += coes[i] * static_cast<double>(prediction_value[i]);
-    }
+    //double pre = 0;  // 留点余量，以后想多加几个预测器也安全
+    //for (int i = 0; i < prediction_value.size(); ++i) {
+    //    pre += coes[i] * static_cast<double>(prediction_value[i]);
+    //}
 
-    //double pre = prediction_value_LMMSE(ch, row, col);
+    double pre = prediction_value_LMMSE(ch, row, col);
 
     int pred = static_cast<int>(std::lround(pre));
 
