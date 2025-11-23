@@ -5,7 +5,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\RDH_clean_repo\\Standard\\Peppers_color.tiff";
+    std::string img_path = "D:\\RDH_clean_repo\\Standard\\ZeldaColor_cropped.png";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -32,12 +32,12 @@ int main()
 
         bool capacity_unable_flag = false;
 
-        //std::array<double, 3> p = { 0.635, 0.123, 0.242 }; // B,G,R
-        std::array<double, 3> p = { 0.0,0.0,1.0 };
+        std::array<double, 3> p = { 0.635, 0.123, 0.242 }; // B,G,R
+        //std::array<double, 3> p = { 0.0,0.0,1.0 };
         scheme.allocate_payload(p);
 
         bool committed = false;
-        for (int ch = 2; ch < original_img.channels(); ++ch) {
+        for (int ch = 0; ch < original_img.channels(); ++ch) {
             committed = false;
             for (int layer = 0; layer < 2; ++layer) {
                 committed = false;
@@ -111,7 +111,7 @@ int main()
 
                 // 逐阈值嵌入
                 bool brightness_flag = false;
-                for (int i = 4; i < static_cast<int>(intervals.size()); ++i) {
+                for (int i = 0; i < static_cast<int>(intervals.size()); ++i) {
                     committed = false;
                     if (!brightness_flag) {
                         // 回滚时重构安全图像
@@ -130,7 +130,7 @@ int main()
                             );
                     std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
                     std::cout << "扩展仓a：" << a_opt << " " << "扩展仓b：" << b_opt << std::endl;
-                    std::cout << "有效容量为：" << c << " " <<"载荷："<<payload<<" " << "embed_capacity.size()：" << embed_capacity.size() << " " <<"冲突个数为："<< conflict_by_b[b_opt]<<" "<<"跳过个数为："<<" "<< skip_by_b[b_opt] << "辅助信息大小：" << aux_bits << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
+                    std::cout << "有效容量为：" << c << " " << "载荷：" << payload << " " << "embed_capacity.size()：" << embed_capacity.size() << " " << "冲突个数为：" << conflict_by_b[b_opt] << " " << "跳过个数为：" << skip_by_b[b_opt] << " " "辅助信息大小：" << aux_bits << " " << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
                     if (c < (embed_capacity.size() + aux_bits)) {
                         std::cout << "容量不够0：" << std::endl;
                         capacity_unable_flag = true;
