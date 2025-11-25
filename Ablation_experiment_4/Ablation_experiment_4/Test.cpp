@@ -5,12 +5,22 @@
 
 int main()
 {
-    std::string img_path = "D:\\Thesis_picture\\Airplane_color.tiff";
+    std::string img_path = "D:\\RDH_clean_repo\\Standard\\barbara_cropped.png";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
         return EXIT_FAILURE;
     }
+
+    // 预测器系数
+    std::vector<int> coes; coes.reserve(6);
+    enum predictor_coefficients { coe0 = 1, coe1 = 4, coe2 = 0, coe3 = 1, coe4 = 4, coe5 = 10 };
+    coes.push_back(coe0);
+    coes.push_back(coe1);
+    coes.push_back(coe2);
+    coes.push_back(coe3);
+    coes.push_back(coe4);
+    coes.push_back(coe5);
 
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
@@ -46,13 +56,15 @@ int main()
                 std::queue<int> embed_capacity;
                 scheme.extract_half_capacity(embed_capacity, ch, layer);
 
+                std::size_t aux_fixed = 18 + 18 + 2 * 4 + 20 + 14 + 5 * 6; // 辅助信息大小18，最佳扩展仓2*4，预测器序列20，预测器系数5*6，最后嵌入的索引18，压缩后位置图大小14
+
 #ifdef ACDM
                 for (int a = -1; a >= -8; --a) {
                     for (int b = 0; b < 8; ++b) {
                         //std::cout << "仓a"<<a<<" "<<"容量为：" << scheme.get_bin_frequency(a) <<" " <<"仓b"<<b<<" "<<"的容量为："<<scheme.get_bin_frequency(b)<< std::endl;
                         const std::size_t EC = scheme.get_bin_frequency(a) + scheme.get_bin_frequency(b);
 
-                        const std::size_t need_bits = embed_capacity.size() + 78 + seq_zip.size() * 8;
+                        const std::size_t need_bits = embed_capacity.size() + aux_fixed + seq_zip.size() * 8;
                         if (EC < need_bits) continue;
 
                         const double ED = scheme.embedding_distortion(a, b, scheme.get_last_idx_in_layer(layer));
@@ -88,10 +100,12 @@ int main()
 #endif
 
                 // 辅助信息长度（与位宽一致）
-                const std::size_t c = scheme.get_bin_frequency(a_opt) + scheme.get_bin_frequency(b_opt);
+                std::size_t c = 0;
+                if (a_opt == b_opt) c = scheme.get_bin_frequency(a_opt);
+                else                c = scheme.get_bin_frequency(a_opt) + scheme.get_bin_frequency(b_opt);
                 const std::size_t aux_bits =
                     static_cast<std::size_t>(
-                        18 + 18 + 2 * 4 + 20 + 14
+                        aux_fixed    // 固定数量的辅助信息
                         + seq_zip.size() * 8
                         );
                 std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
@@ -203,6 +217,8 @@ int main()
                 scheme.EXTRACT_BIT(S_CLM, 14);
 
                 for (const auto& x : seq_zip) scheme.EXTRACT_BIT(x, 8);
+
+                for (const auto& x : coes) scheme.EXTRACT_BIT(x, 5);
 
                 scheme.substitute_LSB(ch, locs);
 

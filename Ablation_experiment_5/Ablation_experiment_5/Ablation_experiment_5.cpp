@@ -792,7 +792,7 @@ std::size_t RDH_wang::get_shifted(int a, int b) const
 
 // -------------------- 嵌入与 LSB 替换 --------------------
 
-int RDH_wang::embed_data_Abla_all_function(int ch, int layer, int row, int col, int a_opt, int b_opt, int m, int interval, int& s_count, int& i_count)
+int RDH_wang::embed_data_Abla_all_function(int ch, int layer, int row, int col, int a_opt, int b_opt, int m, int interval, int& s_count, int& i_count, int& e_count)
 {
     CV_Assert(_img.type() == CV_8UC3);
     CV_Assert(0 <= ch && ch < _img.channels());
@@ -807,7 +807,9 @@ int RDH_wang::embed_data_Abla_all_function(int ch, int layer, int row, int col, 
     if (brightness >= interval) return 1;
 
     // 保证可逆：β-1 且 e==b_opt 的“边界不确定像素”直接跳过
-    if (brightness == interval - 1 && e == b_opt) return 1;
+    if (interval < 255) { // 亮度阈值为255时，已有位置图提前处理像素，不用再依赖标签序列等保证可逆性。
+        if (brightness == interval - 1 && e == b_opt) return 1;
+    }
 
     // 1) 外侧移位
     if (e < a_opt || e > b_opt) {
@@ -823,6 +825,7 @@ int RDH_wang::embed_data_Abla_all_function(int ch, int layer, int row, int col, 
         const int new_val = cur + ((e < 0) ? -m : +m);
         CV_Assert(0 <= new_val && new_val <= 255);
         _img.at<cv::Vec3b>(row, col)[ch] = static_cast<uchar>(new_val);
+        ++e_count;
         return 0;
     }
 
@@ -905,16 +908,18 @@ std::size_t RDH_wang::estimate_the_conflict(int ch, int layer, int b, const std:
         const uchar b1 = static_cast<uchar>(beta - 1);
 
         std::size_t count = 0;
-        for (int y = SAFE_ROW; y < real_row; ++y) {
-            for (int x = SAFE_COL; x < real_col; ++x) {
-                if (((y + x) & 1) != layer) continue;
+        if (beta < 255) {
+            for (int y = SAFE_ROW; y < real_row; ++y) {
+                for (int x = SAFE_COL; x < real_col; ++x) {
+                    if (((y + x) & 1) != layer) continue;
 
-                const cv::Vec3b& px = _img.at<cv::Vec3b>(y, x);
-                const uchar v = px[ch];
-                if (v != b0 && v != b1) continue;
+                    const cv::Vec3b& px = _img.at<cv::Vec3b>(y, x);
+                    const uchar v = px[ch];
+                    if (v != b0 && v != b1) continue;
 
-                const int e = calculate_prediction_error(ch, y, x);
-                if (e > b + 1) ++count;
+                    const int e = calculate_prediction_error(ch, y, x);
+                    if (e > b + 1) ++count;
+                }
             }
         }
         if (count > max_count) max_count = count;
@@ -938,16 +943,18 @@ std::size_t RDH_wang::derive_inoperable_pixels(int ch, int layer, int b, const s
         if (beta < 0 || beta > 255) continue;
 
         std::size_t count = 0;
-        for (int y = SAFE_ROW; y < real_row; ++y) {
-            for (int x = SAFE_COL; x < real_col; ++x) {
-                if (((y + x) & 1) != layer) continue;
+        if (beta < 255) {
+            for (int y = SAFE_ROW; y < real_row; ++y) {
+                for (int x = SAFE_COL; x < real_col; ++x) {
+                    if (((y + x) & 1) != layer) continue;
 
-                const cv::Vec3b& pixel = _img.at<cv::Vec3b>(y, x);
-                const uchar val = pixel[ch];
-                if (val != beta - 1) continue;
+                    const cv::Vec3b& pixel = _img.at<cv::Vec3b>(y, x);
+                    const uchar val = pixel[ch];
+                    if (val != beta - 1) continue;
 
-                const int e = calculate_prediction_error(ch, y, x);
-                if (e == b) ++count;
+                    const int e = calculate_prediction_error(ch, y, x);
+                    if (e == b) ++count;
+                }
             }
         }
         if (count > max_count) max_count = count;

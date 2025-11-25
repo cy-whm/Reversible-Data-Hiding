@@ -109,7 +109,7 @@ public:
     std::size_t get_bin_frequency(int value) const;
 
     // 嵌入（保持原有的三段逻辑 + “β-1 & e==b_opt”跳过规则）
-    int embed_data_Abla_all_function(int ch, int layer, int row, int col, int a_opt, int b_opt, int m, int interval, int& s_count, int& i_count);
+    int embed_data_Abla_all_function(int ch, int layer, int row, int col, int a_opt, int b_opt, int m, int interval, int& s_count, int& i_count, int& e_count);
 
     // 新增消融实验函数
     std::size_t get_last_embedded_idx(int a, int b) const;

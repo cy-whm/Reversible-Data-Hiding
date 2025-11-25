@@ -2,7 +2,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\Thesis_picture\\barbara_cropped.png";
+    std::string img_path = "D:\\RDH_clean_repo\\Standard\\barbara_cropped.png";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -41,15 +41,17 @@ int main()
                 std::queue<int> embed_capacity;
                 scheme.extract_half_capacity(embed_capacity, ch, layer);
 
+                std::size_t aux_fixed = 18 + 18 + 14; // 辅助信息大小18，最后嵌入的索引18，压缩后位置图大小14
+
                 // 辅助信息长度（与你的位宽一致）
                 const std::size_t c = scheme.get_bin_frequency(a_opt) + scheme.get_bin_frequency(b_opt);
                 const std::size_t aux_bits =
                     static_cast<std::size_t>(
-                        18 + 18 + 2 * 4 + 20 + 14
+                        aux_fixed  // 固定数量的辅助信息
                         + seq_zip.size() * 8
                         );
-                //std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
-                //std::cout << "有效容量为：" << c << " " <<"载荷："<<payload<<" " << "embed_capacity.size()：" << embed_capacity.size() << " " << "辅助信息大小：" << aux_bits << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
+                std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
+                std::cout << "有效容量为：" << c << " " <<"载荷："<<payload<<" " << "embed_capacity.size()：" << embed_capacity.size() << " " << "辅助信息大小：" << aux_bits << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
                 if (c < (embed_capacity.size() + aux_bits)) {
                     std::cout << "容量不够0：" << std::endl;
                     capacity_unable_flag = true;
@@ -136,17 +138,6 @@ int main()
                 // ---- 辅助信息打包并写回 LSB ----
                 scheme.EXTRACT_BIT(aux_bits, 18);
                 scheme.EXTRACT_BIT(N_end, 18);
-                scheme.EXTRACT_BIT(a_opt, 4);
-                scheme.EXTRACT_BIT(b_opt, 4);
-
-                // 预测器编码（与你原样占位一致）
-                scheme.EXTRACT_BIT(0, 1);
-                scheme.EXTRACT_BIT(01, 2);
-                scheme.EXTRACT_BIT(011, 3);
-                scheme.EXTRACT_BIT(0111, 4);
-                scheme.EXTRACT_BIT(01111, 5);
-                scheme.EXTRACT_BIT(11111, 5);
-
 
                 const std::size_t S_CLM = seq_zip.size() * 8;
                 scheme.EXTRACT_BIT(S_CLM, 14);
