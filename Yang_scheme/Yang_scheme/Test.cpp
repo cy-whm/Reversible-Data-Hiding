@@ -540,13 +540,11 @@ static std::vector<int> select_indices_by_energy_DT(
     size_t need,
     double stepDT = 0.5
 ) {
-    // 容错：不需要或没有候选就直接返回空
     std::vector<int> chosen;
     DT_out = 0.0;
     if (need == 0 || cur.e.empty())
         return chosen;
 
-    // 构建 (x,y)->index 的查表，用来对齐 ref1/ref2
     auto key = [](int x, int y) {
         return (uint64_t(uint32_t(y)) << 32) | uint32_t(x);
         };
@@ -560,26 +558,29 @@ static std::vector<int> select_indices_by_energy_DT(
         map2[key(ref2.xs[i], ref2.ys[i])] = i;
 
     chosen.reserve(need);
-    std::vector<uint8_t> used(cur.e.size(), 0); // 防止重复选同一个 idx
+    std::vector<uint8_t> used(cur.e.size(), 0);
 
     double DT = 0.0;
     while (chosen.size() < need) {
         bool added_this_round = false;
+        bool aligned_found = false;   // ★ 新增：本轮有没有找到能在 ref1/ref2 中对齐的像素
 
-        // 按 |e| 升序的 cur.order 顺序扫描，满足 Di <= DT 的就选
+        // 按 cur.order 顺序扫描，满足 Di <= DT 的就选
         for (int idx : cur.order) {
             if (chosen.size() >= need)
                 break;
             if (idx < 0 || idx >= (int)cur.xs.size())
                 continue;
             if (used[idx])
-                continue;  // 已经选过
+                continue;
 
             uint64_t k = key(cur.xs[idx], cur.ys[idx]);
             auto it1 = map1.find(k);
             auto it2 = map2.find(k);
             if (it1 == map1.end() || it2 == map2.end())
                 continue;
+
+            aligned_found = true;  // ★ 三通道在这个像素坐标上是对齐的
 
             double er1 = ref1.e[it1->second];
             double er2 = ref2.e[it2->second];
@@ -595,13 +596,22 @@ static std::vector<int> select_indices_by_energy_DT(
         if (chosen.size() >= need)
             break;
 
-        // 如果这轮一个都没加进来，再怎么增大 DT 也不一定有用（可能 ref 对齐不到），防止死循环
-        if (!added_this_round)
+        // ★ 如果连一个对齐的像素都没有，说明再怎么调 DT 也没用，直接退出
+        if (!aligned_found)
             break;
 
-        DT += stepDT;  // ΔDT 默认 0.5
+        // ★ 有对齐像素但这一轮一个都没选上 -> 说明 DT 太小，增大 DT 再试一轮
+        if (!added_this_round) {
+            DT += stepDT;
+            if (DT > 1e6)
+                break;   // 安全兜底，防止极端情况死循环
+            continue;
+        }
+
+        // 正常情况：本轮选到了一些，但还不够 need，继续放宽 DT
+        DT += stepDT;
         if (DT > 1e6)
-            break;      // 安全兜底
+            break;
     }
 
     DT_out = DT;
@@ -1026,7 +1036,7 @@ static std::vector<uint8_t> random_payload_bits(size_t n, uint32_t seed = 123) {
 //--------------------- main(): sweep 多载荷 ---------------------
 int main() {
     // ====== 配置区 ======
-    std::string inpath = "D:\\RDH_clean_repo\\Standard\\house.tiff";
+    std::string inpath = "D:\\RDH_clean_repo\\Standard\\ZeldaColor_cropped.png";
     bool save_marked_image = false;
 
     CompressionMode comp_mode = CompressionMode::ARIC;
@@ -1034,7 +1044,7 @@ int main() {
     // CompressionMode comp_mode = CompressionMode::ARITH;
 
     size_t payload_start = 10000;
-    size_t payload_end = 50000;
+    size_t payload_end = 103000;
     size_t payload_step = 1000;
     // ====== 结束配置 ======
 
