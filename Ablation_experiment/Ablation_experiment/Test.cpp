@@ -13,7 +13,7 @@ int main()
     ec_psnr.reserve(40);
 
 
-    for (int payload = 10000; payload <= 50000; payload += 1000) {
+    for (int payload = 10000; payload <= 66000; payload += 1000) {
         int safe_row = 2;
         int safe_col = 2;
 
@@ -185,7 +185,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "Abla_MED" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string() + "_MED" + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {

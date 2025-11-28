@@ -5,7 +5,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\RDH_clean_repo\\Standard\\barbara_cropped.png";
+    std::string img_path = "D:\\RDH_clean_repo\\Standard\\lake_color.tiff";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -34,7 +34,7 @@ int main()
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
 
-    for (int payload = 10000; payload <= 50000; payload += 1000) {
+    for (int payload = 10000; payload <= 59000; payload += 1000) {
         RDH_wang scheme(original_img, payload);
         scheme.generate_random_bits();
 
@@ -122,7 +122,7 @@ int main()
 
                 // 逐阈值嵌入
                 bool brightness_flag = false;
-                for (int i = 0; i < static_cast<int>(intervals.size()); ++i) {
+                for (int i = 4; i < static_cast<int>(intervals.size()); ++i) {
                     committed = false;
                     if (!brightness_flag) {
                         // 回滚时重构安全图像
@@ -142,7 +142,7 @@ int main()
                             aux_fixed  // 固定数量的辅助信息
                             + seq_zip.size() * 8 + threshold_brigntness_sequence.size()
                             );
-                    std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
+                    /*std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
                     std::cout << "扩展仓a：" << a_opt << " " << "扩展仓b：" << b_opt << std::endl;
                     std::cout 
                         << "有效容量(减去最大跳过个数)为：" << c_eff << " " 
@@ -152,7 +152,7 @@ int main()
                         << "实际冲突个数(标签序列大小)为：" << threshold_brigntness_sequence.size() << " " 
                         << "辅助信息大小：" << aux_bits << " " 
                         << "总大小为：" << embed_capacity.size() + aux_bits 
-                        << std::endl;
+                        << std::endl;*/
                     if (c_eff < (embed_capacity.size() + aux_bits)) {
                         std::cout << "容量不够0：" << std::endl;
                         capacity_unable_flag = true;
@@ -190,7 +190,7 @@ int main()
                     if (!embed_capacity.empty()) {
                         scheme.reset_progress();
                         scheme.reset_load_of_layer(embed_capacity);
-                        std::cout << "增大阈值1" << std::endl;
+                        //std::cout << "增大阈值1" << std::endl;
                         continue; // 提升阈值继续 
                     }
 
@@ -234,15 +234,15 @@ int main()
                         }
                         if (embed_complete) break;
                     }
-                    std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
+                    //std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
                     if (!embed_capacity.empty()) {
                         scheme.reset_aux();
                         scheme.reset_progress();
                         scheme.reset_load_of_layer(embed_capacity);
-                        std::cout << "增大阈值2" << std::endl;
+                        //std::cout << "增大阈值2" << std::endl;
                         continue; // 提升阈值继续
                     }
-                    std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
+                    //std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
 
                     // ---- 辅助信息打包并写回 LSB ----
                     scheme.EXTRACT_BIT(aux_bits, 18);
@@ -339,7 +339,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "_all_functions_LMMSE_add_check2" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string() + "_all_functions_full_load" + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {

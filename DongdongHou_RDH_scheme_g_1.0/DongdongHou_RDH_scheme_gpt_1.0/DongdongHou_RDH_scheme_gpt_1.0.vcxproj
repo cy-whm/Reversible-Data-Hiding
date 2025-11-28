@@ -71,8 +71,8 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <IncludePath>D:\openCV\opencv\build\include;$(IncludePath)</IncludePath>
-    <LibraryPath>D:\openCV\opencv\build\x64\vc16\lib;$(LibraryPath)</LibraryPath>
+    <IncludePath>D:\openCV\opencv\build\include;D:\Microsoft Downloads\opencv\build\include;$(IncludePath)</IncludePath>
+    <LibraryPath>D:\openCV\opencv\build\x64\vc16\lib;D:\Microsoft Downloads\opencv\build\x64\vc16\lib;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>

@@ -12,7 +12,7 @@ int main()
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
 
-    for (int payload = 10000; payload <= 50000; payload += 1000) {
+    for (int payload = 10000; payload <= 66000; payload += 1000) {
         int safe_row = 2;
         int safe_col = 2;
 

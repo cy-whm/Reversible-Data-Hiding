@@ -8,13 +8,13 @@ using namespace std;
 using namespace cv;
 
 int main() {
-    string img_path = "D:\\Thesis_picture\\coast_cropped.png";
+    string img_path = "D:\\RDH_clean_repo\\Standard\\ZeldaColor_cropped.png";
     Mat img = imread(img_path, IMREAD_COLOR);
     if (img.empty()) { cerr << "错误：无法打开或找到图像文件！" << endl; return EXIT_FAILURE; }
 
     vector<Point2d> ec_psnr;
 
-    for (int L = 10000; L <= 50000; L += 1000) {
+    for (int L = 10000; L <= 103000; L += 1000) {
         //cout << "\n载荷为：" << L << endl;
         RDH_hou scheme(img, L);
         scheme.generate_random_bits();
