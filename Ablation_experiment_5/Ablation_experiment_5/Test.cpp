@@ -122,7 +122,7 @@ int main()
 
                 // 逐阈值嵌入
                 bool brightness_flag = false;
-                for (int i = 0; i < static_cast<int>(intervals.size()); ++i) {
+                for (int i = 4; i < static_cast<int>(intervals.size()); ++i) {
                     committed = false;
                     if (!brightness_flag) {
                         // 回滚时重构安全图像
@@ -339,7 +339,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "_all_functions_LMMSE_add_check2" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string() + "_all_functions_full_load" + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {
