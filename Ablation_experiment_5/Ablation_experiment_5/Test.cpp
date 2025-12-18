@@ -5,7 +5,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\RDH_clean_repo\\Standard\\lake_color.tiff";
+    std::string img_path = "D:\\RDH_clean_repo\\Kodak\\kodim20.png";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -34,7 +34,7 @@ int main()
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
 
-    for (int payload = 10000; payload <= 59000; payload += 1000) {
+    for (int payload = 20000; payload <= 20000; payload += 1000) {
         RDH_wang scheme(original_img, payload);
         scheme.generate_random_bits();
 
@@ -47,7 +47,7 @@ int main()
         scheme.allocate_payload(p);
 
         bool committed = false;
-        for (int ch = 0; ch < original_img.channels(); ++ch) {
+        for (int ch =0; ch < original_img.channels(); ++ch) {
             committed = false;
             for (int layer = 0; layer < 2; ++layer) {
                 committed = false;
@@ -55,6 +55,8 @@ int main()
                 std::vector<int> loc_map = scheme.location_map_all_function(ch, layer);
                 std::vector<unsigned char> seq = scheme.PACK_BIT(loc_map, 1);
                 std::vector<unsigned char> seq_zip = scheme.compression(seq, loc_map.size());
+
+                std::cout << "压缩后的位置图大小为：" << seq_zip.size() * 8 << std::endl;
 
                 // 直方图
                 scheme.hist_all_function(ch, layer);
@@ -69,6 +71,8 @@ int main()
                 // 选择最优 (a,b)
                 double minimize = std::numeric_limits<double>::max();
                 int a_opt = 0, b_opt = 0;
+                int a_max = 0, b_max = 0;
+                std::size_t EC_max = 0;
 
                 std::queue<int> embed_capacity;
                 scheme.extract_half_capacity(embed_capacity, ch, layer);
@@ -79,6 +83,11 @@ int main()
                     for (int b = 0; b < 8; ++b) {
                         //std::cout << "仓a"<<a<<" "<<"容量为：" << scheme.get_bin_frequency(a) <<" " <<"仓b"<<b<<" "<<"的容量为："<<scheme.get_bin_frequency(b)<< std::endl;
                         const std::size_t EC = scheme.get_bin_frequency(a) + scheme.get_bin_frequency(b);
+                        if (EC > EC_max) {
+                            EC_max = EC;
+                            a_max = a;
+                            b_max = b;
+                        }
 
                         // 预留：载荷 + 118 + 位置图 + 冲突上界 - 不能用的个数
                         long long EC_eff_s = (long long)EC - (long long)skip_by_b[b];
@@ -120,6 +129,7 @@ int main()
                 }
 #endif
 
+                std::cout << "a_max=" << a_max << ":" << scheme.get_bin_frequency(a_max) << " " << "b_max=" << b_max << ":" << scheme.get_bin_frequency(b_max) << std::endl;
                 // 逐阈值嵌入
                 bool brightness_flag = false;
                 for (int i = 4; i < static_cast<int>(intervals.size()); ++i) {
@@ -142,7 +152,7 @@ int main()
                             aux_fixed  // 固定数量的辅助信息
                             + seq_zip.size() * 8 + threshold_brigntness_sequence.size()
                             );
-                    /*std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
+                    std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
                     std::cout << "扩展仓a：" << a_opt << " " << "扩展仓b：" << b_opt << std::endl;
                     std::cout 
                         << "有效容量(减去最大跳过个数)为：" << c_eff << " " 
@@ -152,7 +162,7 @@ int main()
                         << "实际冲突个数(标签序列大小)为：" << threshold_brigntness_sequence.size() << " " 
                         << "辅助信息大小：" << aux_bits << " " 
                         << "总大小为：" << embed_capacity.size() + aux_bits 
-                        << std::endl;*/
+                        << std::endl;
                     if (c_eff < (embed_capacity.size() + aux_bits)) {
                         std::cout << "容量不够0：" << std::endl;
                         capacity_unable_flag = true;
@@ -190,7 +200,7 @@ int main()
                     if (!embed_capacity.empty()) {
                         scheme.reset_progress();
                         scheme.reset_load_of_layer(embed_capacity);
-                        //std::cout << "增大阈值1" << std::endl;
+                        std::cout << "增大阈值1" << std::endl;
                         continue; // 提升阈值继续 
                     }
 
@@ -234,15 +244,15 @@ int main()
                         }
                         if (embed_complete) break;
                     }
-                    //std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
+                    std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
                     if (!embed_capacity.empty()) {
                         scheme.reset_aux();
                         scheme.reset_progress();
                         scheme.reset_load_of_layer(embed_capacity);
-                        //std::cout << "增大阈值2" << std::endl;
+                        std::cout << "增大阈值2" << std::endl;
                         continue; // 提升阈值继续
                     }
-                    //std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
+                    std::cout << "移位总数为：" << s_count << " " << "不变总数为：" << i_count << " " << "嵌入总数为：" << e_count << std::endl;
 
                     // ---- 辅助信息打包并写回 LSB ----
                     scheme.EXTRACT_BIT(aux_bits, 18);
@@ -339,7 +349,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "_all_functions_full_load" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string() + "_non" + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {

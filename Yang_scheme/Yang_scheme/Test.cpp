@@ -1036,15 +1036,15 @@ static std::vector<uint8_t> random_payload_bits(size_t n, uint32_t seed = 123) {
 //--------------------- main(): sweep ∂‡‘ÿ∫… ---------------------
 int main() {
     // ====== ≈‰÷√«¯ ======
-    std::string inpath = "D:\\RDH_clean_repo\\Standard\\ZeldaColor_cropped.png";
+    std::string inpath = "D:\\RDH_clean_repo\\Kodak\\kodim08.png";
     bool save_marked_image = false;
 
     CompressionMode comp_mode = CompressionMode::ARIC;
     // CompressionMode comp_mode = CompressionMode::ZLIB;
     // CompressionMode comp_mode = CompressionMode::ARITH;
 
-    size_t payload_start = 10000;
-    size_t payload_end = 103000;
+    size_t payload_start = 20000;
+    size_t payload_end = 20000;
     size_t payload_step = 1000;
     // ====== Ω· ¯≈‰÷√ ======
 

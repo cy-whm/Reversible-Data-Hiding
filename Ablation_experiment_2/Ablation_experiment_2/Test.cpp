@@ -2,7 +2,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\RDH_clean_repo\\Standard\\barbara_cropped.png";
+    std::string img_path = "D:\\RDH_clean_repo\\Kodak\\kodim24.png";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -12,7 +12,7 @@ int main()
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
 
-    for (int payload = 10000; payload <= 66000; payload += 1000) {
+    for (int payload = 20000; payload <= 20000; payload += 1000) {
         int safe_row = 2;
         int safe_col = 2;
 

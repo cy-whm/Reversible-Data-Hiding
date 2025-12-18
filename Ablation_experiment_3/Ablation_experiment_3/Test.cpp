@@ -2,7 +2,7 @@
 
 int main()
 {
-    std::string img_path = "D:\\RDH_clean_repo\\Standard\\barbara_cropped.png";
+    std::string img_path = "D:\\RDH_clean_repo\\Kodak\\kodim24.png";
     cv::Mat original_img = cv::imread(img_path, cv::IMREAD_COLOR);
     if (original_img.empty()) {
         std::cerr << "Error! Unable to read the image!\n";
@@ -22,7 +22,7 @@ int main()
     std::vector<cv::Point2d> ec_psnr;
     ec_psnr.reserve(40);
 
-    for (int payload = 10000; payload <= 66000; payload += 1000) {
+    for (int payload = 20000; payload <=20000; payload += 1000) {
         RDH_wang scheme(original_img, payload);
         scheme.generate_random_bits();
 
@@ -60,8 +60,8 @@ int main()
                         aux_fixed  // 固定数量的辅助信息
                         + seq_zip.size() * 8
                         );
-                //std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
-                //std::cout << "有效容量为：" << c << " " <<"载荷："<<payload<<" " << "embed_capacity.size()：" << embed_capacity.size() << " " << "辅助信息大小：" << aux_bits << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
+                std::cout << "通道：" << ch << " " << "层数：" << layer << std::endl;
+                std::cout << "有效容量为：" << c << " " <<"载荷："<<payload<<" " << "embed_capacity.size()：" << embed_capacity.size() << " " << "辅助信息大小：" << aux_bits << "总大小为：" << embed_capacity.size() + aux_bits << std::endl;
                 if (c < (embed_capacity.size() + aux_bits)) {
                     std::cout << "容量不够0：" << std::endl;
                     capacity_unable_flag = true;
@@ -93,7 +93,7 @@ int main()
                     if (embed_complete) { y_cur = y; break; }
                 }
                 if (!embed_capacity.empty()) {
-                    //std::cout << "容量不够1：" << std::endl;
+                    std::cout << "容量不够1：" << std::endl;
                     capacity_unable_flag = true;
                     break;
                 }
@@ -116,7 +116,7 @@ int main()
                 if (++x_cur >= real_col) {
                     x_cur = SAFE_COL;
                     if (++y_cur >= real_row) {
-                        //std::cout << "越界：" << std::endl;
+                        std::cout << "越界：" << std::endl;
                         capacity_unable_flag = true;
                         break;
                     }
@@ -140,7 +140,7 @@ int main()
                     if (embed_complete) break;
                 }
                 if (!embed_capacity.empty()) {
-                    //std::cout << "容量不够2：" << std::endl;
+                    std::cout << "容量不够2：" << std::endl;
                     capacity_unable_flag = true;
                     break;
                 }
@@ -221,7 +221,7 @@ int main()
     }
 
     fs::path out_dir = fs::current_path();
-    fs::path out_path = out_dir / (in_path.stem().string() + "_multi_predictors" + ".csv");
+    fs::path out_path = out_dir / (in_path.stem().string()/* + "" */ + ".csv");
 
     std::ofstream outFile(out_path.string());
     if (!outFile.is_open()) {

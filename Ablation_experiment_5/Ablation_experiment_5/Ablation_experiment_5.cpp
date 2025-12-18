@@ -702,6 +702,7 @@ int RDH_wang::calculate_prediction_error(int ch, int row, int col)
     }
 
     //double pre = prediction_value_LMMSE(ch, row, col);
+    //double pre = prediction_value_RP(ch, row, col);
 
     int pred = static_cast<int>(std::lround(pre));
 
